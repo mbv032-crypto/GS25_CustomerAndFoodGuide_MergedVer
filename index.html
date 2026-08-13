@@ -323,10 +323,37 @@
 #mode-scan .lang{flex:none;border:1px solid var(--line-2);background:var(--bg);border-radius:var(--r);padding:7px 11px;
   font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer;white-space:nowrap}
 #mode-scan .lang[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:#fff}
-#mode-scan .stage{position:relative;aspect-ratio:3/4;max-height:56vh;background:#0c1015;border:1px solid var(--line);
+/* width:100% 명시가 핵심 — aspect-ratio+max-height만 있으면 높이 상한이
+   비율을 타고 폭 상한으로 전이되어(56vh×3/4≈285px) 좌측 정렬 박스가 된다.
+   폭을 확정하면 전이가 끊기고 아래 버튼·결과 카드와 같은 그리드로 정렬된다. */
+#mode-scan .stage{position:relative;width:100%;aspect-ratio:1/1;max-height:70vh;background:#0c1015;border:1px solid var(--line);
   border-radius:var(--r);overflow:hidden;display:grid;place-items:center}
 #mode-scan .stage video,#mode-scan .stage canvas.preview{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#0c1015}
-#mode-scan .stage .idle{color:#68727f;font-size:12.5px;text-align:center;padding:0 28px;line-height:1.6;z-index:1}
+#mode-scan .stage .off{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;padding:0 28px;pointer-events:none}
+#mode-scan .stage .off .startcta{pointer-events:auto;border:0;cursor:pointer;font:inherit;
+  font-weight:700;font-size:14.5px;color:#fff;background:var(--gs-blue);border-radius:999px;
+  padding:13px 24px;box-shadow:0 4px 14px rgba(15,119,226,.35)}
+#mode-scan .stage .off .startcta:active{transform:scale(.97)}
+#mode-scan .stage .off .startcta[disabled]{opacity:.6}
+#mode-scan .stage .off .photolink{pointer-events:auto;border:0;background:none;cursor:pointer;
+  font:inherit;font-size:13px;font-weight:600;color:#9fb0c4;text-decoration:underline;
+  text-underline-offset:3px;padding:4px 8px}
+#mode-scan .stage .off .photolink:active{opacity:.7}
+#mode-scan .stage .idle{color:#8b95a3;font-size:12.5px;text-align:center;line-height:1.6}
+#mode-scan .camctl{position:absolute;top:10px;right:10px;z-index:3;display:flex;gap:6px}
+#mode-scan .camctl .chip{border:1px solid rgba(255,255,255,.22);background:rgba(12,16,21,.66);
+  color:#e9f2fb;font:inherit;font-size:12px;font-weight:600;border-radius:999px;padding:7px 12px;
+  cursor:pointer;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#mode-scan .shotmark{position:absolute;inset:0;z-index:2;display:grid;place-items:center;
+  background:rgba(12,16,21,.28);pointer-events:none}
+#mode-scan .shotmark .ring{width:64px;height:64px;border-radius:50%;background:rgba(12,16,21,.55);
+  border:1px solid rgba(255,255,255,.25);display:grid;place-items:center;
+  animation:shotpop .35s cubic-bezier(.2,1.4,.4,1)}
+#mode-scan .shotmark svg{width:30px;height:30px;stroke:var(--cyan);fill:none;stroke-width:2.5;
+  stroke-linecap:round;stroke-linejoin:round}
+@keyframes shotpop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){#mode-scan .shotmark .ring{animation:none}}
 #mode-scan .reticle{position:absolute;inset:0;pointer-events:none}
 #mode-scan .scanline{position:absolute;left:31%;right:31%;height:1px;background:var(--cyan);opacity:.9;
   box-shadow:0 0 6px var(--cyan);animation:sweep 2.6s ease-in-out infinite}
@@ -532,7 +559,12 @@ body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
     <div class="stage" id="stage">
       <video id="video" playsinline muted autoplay hidden></video>
       <canvas class="preview" id="preview" hidden></canvas>
-      <div class="idle" id="idle">Camera off</div>
+      <!-- 카메라 꺼짐 상태: 스캐너 관례대로 시작 CTA를 뷰파인더 안에 둔다 -->
+      <div class="off">
+        <button class="startcta" id="btnStart">Start camera</button>
+        <button class="photolink" id="btnPick">Use a photo instead</button>
+        <div class="idle" id="idle">Camera off</div>
+      </div>
       <div class="reticle" id="reticle" hidden>
         <svg viewBox="0 0 300 400" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true">
           <path d="M92 166 V142 H116 M184 142 H208 V166 M208 234 V258 H184 M116 258 H92 V234"
@@ -541,15 +573,18 @@ body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
         <div class="scanline"></div>
       </div>
       <div class="badge" id="badge" hidden>LIVE</div>
+      <!-- 촬영 중 보조 컨트롤: 뷰파인더 우상단 오버레이 (스캐너 관례) -->
+      <div class="camctl">
+        <button class="chip" id="btnTorch" hidden>Flash</button>
+        <button class="chip" id="btnStop" hidden>Stop</button>
+      </div>
+      <!-- 인식 성공: 마지막 프레임 프리즈 위에 체크 오버레이 -->
+      <div class="shotmark" id="shotMark" hidden>
+        <div class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg></div>
+      </div>
       <div class="stagehint" id="stageHint" hidden></div>
     </div>
 
-    <div class="row">
-      <button class="btn" id="btnStart">Start camera</button>
-      <button class="btn ghost sm" id="btnTorch" hidden>Flash</button>
-      <button class="btn ghost sm" id="btnStop" hidden>Stop</button>
-    </div>
-    <div class="row"><button class="btn ghost" id="btnPick">Use a photo instead</button></div>
     <input type="file" id="fileCam" accept="image/*" capture="environment" hidden />
     <input type="file" id="filePick" accept="image/*" hidden />
     <div class="status" id="status" hidden></div>
@@ -11700,7 +11735,8 @@ async function startCamera(){
     say("warn","Tap the video to start","",["화면을 한 번 터치하면 재생된다."]);
     $("stage").addEventListener("click",()=>video.play().catch(()=>{}),{once:true});
   }
-  video.hidden=false; preview.hidden=true; $("idle").hidden=true;
+  video.hidden=false; preview.hidden=true; $("idle").hidden=true; $("shotMark").hidden=true;
+  $("btnPick").hidden=true;
   $("reticle").hidden=false; $("badge").hidden=false;
   $("btnStop").hidden=false; $("btnStart").hidden=true;
 
@@ -11722,7 +11758,7 @@ function stopCamera(){
   video.srcObject=null; video.hidden=true;
   $("reticle").hidden=true; $("badge").hidden=true; stageHint("");
   $("btnStop").hidden=true; $("btnTorch").hidden=true;
-  $("btnStart").hidden=false; $("btnStart").disabled=false;
+  $("btnStart").hidden=false; $("btnStart").disabled=false; $("btnPick").hidden=false;
   $("idle").hidden=false; renderDiag("stopped");
 }
 async function toggleTorch(){
@@ -11893,7 +11929,20 @@ function startQRLoop()
         if (navigator.vibrate)
           navigator.vibrate(40);
 
+        // [FIX] 인식한 마지막 프레임을 프리즈해서 남긴다 (트랙 정지 전에 캡처).
+        // 검은 초기 화면으로 리셋되면 "오류/초기화"로 오독될 수 있다 —
+        // 무엇이 찍혔는지의 증거 + 체크 오버레이가 "완료"를 말하게 한다.
+        try{
+          preview.width = video.videoWidth; preview.height = video.videoHeight;
+          preview.getContext("2d").drawImage(video, 0, 0);
+          preview.hidden = false;
+        }catch(e){}
+
         stopCamera();
+
+        // stopCamera가 켠 대기 UI를 프리즈 화면 위에서 걷어낸다
+        $("idle").hidden = true; $("btnStart").hidden = true; $("btnPick").hidden = true;
+        $("shotMark").hidden = false;
 
         await handleQR(data);
 
@@ -12023,6 +12072,7 @@ function showPreview(img){
   preview.width=Math.round(img.naturalWidth*s); preview.height=Math.round(img.naturalHeight*s);
   preview.getContext("2d").drawImage(img,0,0,preview.width,preview.height);
   preview.hidden=false; video.hidden=true; $("idle").hidden=true;
+  $("btnStart").hidden=true; $("btnPick").hidden=true; $("shotMark").hidden=true;
 }
 
 /* ============================================================
@@ -12502,6 +12552,7 @@ async function handleQR(text){
     $("srcTag").className = "src on";
 
     $("resultSec").hidden = false;
+    try{ $("resultSec").scrollIntoView({behavior:"smooth", block:"start"}); }catch(e){}
 
     if (scroll) {
       $("resultSec").scrollIntoView({
@@ -12543,6 +12594,7 @@ LANGS.forEach(l=>{
 
 function resetScanState(){
   $("resultSec").hidden=true; preview.hidden=true; $("idle").hidden=false;
+  $("shotMark").hidden=true; $("btnStart").hidden=false; $("btnPick").hidden=false;
   state.scan.lastQR=""; state.scan.target=""; $("srcTag").textContent="—"; $("srcTag").className="src"; quiet();
 }
 
