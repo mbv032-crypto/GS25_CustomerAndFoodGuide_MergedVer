@@ -11741,11 +11741,15 @@ async function toggleTorch(){
 let detector=null;
 const cv = document.createElement("canvas");
 const ctx = cv.getContext("2d", {willReadFrequently: true});
-async function decodeFrom(source,w,h){
+async function decodeFrom(source,w,h,crop){
   // [FIX] 네이티브 디텍터(ML Kit) 우선.
   // 하드웨어 가속 + 캔버스 복사 없이 원본 해상도 사용 + 약한 블러에도 강하다.
   // 안드로이드에서 jsQR보다 먼저 성공하는 경우가 많아 인식 지연을 크게 줄인다.
-  if(ENV.barcode){
+  // crop(0<c<1): 소스 중앙 c×c 영역만 잘라 확대 해독 — 작은 푸드QR(1.5~2cm)은
+  // 렌즈가 아니라 픽셀이 모자란 것이므로, 사용자가 리티클 중앙에 맞춘 부분을
+  // 디지털 줌해서 실효 해상도를 1/c배로 올린다.
+  crop = crop || 1;
+  if(ENV.barcode && crop === 1){
     try{
       if(!detector) detector = new BarcodeDetector({ formats:["qr_code"] });
       const c = await detector.detect(source);
@@ -11753,11 +11757,27 @@ async function decodeFrom(source,w,h){
     }catch(e){}
   }
 
-  // 폴백: jsQR (iOS Safari 등 BarcodeDetector 미지원 환경)
-  await ensureJsQR();
   cv.width=w;
   cv.height=h;
-  ctx.drawImage(source,0,0,w,h);
+  if (crop < 1){
+    const vw = source.videoWidth || source.width, vh = source.videoHeight || source.height;
+    const sw = vw*crop, sh = vh*crop;
+    ctx.drawImage(source, (vw-sw)/2, (vh-sh)/2, sw, sh, 0, 0, w, h);
+  } else {
+    ctx.drawImage(source,0,0,w,h);
+  }
+
+  // 크롭 프레임은 네이티브 디텍터에도 캔버스로 전달 (전체 프레임에서 놓친 작은 코드 회수)
+  if(ENV.barcode && crop < 1){
+    try{
+      if(!detector) detector = new BarcodeDetector({ formats:["qr_code"] });
+      const c = await detector.detect(cv);
+      if(c && c.length) return c[0].rawValue;
+    }catch(e){}
+  }
+
+  // 폴백: jsQR (iOS Safari 등 BarcodeDetector 미지원 환경)
+  await ensureJsQR();
   const img=ctx.getImageData(0,0,w,h);
   const r=window.jsQR(img.data,w,h,{inversionAttempts:"attemptBoth"});
   return r ? r.data : "";
@@ -11769,28 +11789,40 @@ async function decodeFrom(source,w,h){
    초점이 맞은 프레임은 QR·글자의 경계 때문에 값이 크고,
    고정초점 렌즈의 근접 블러 프레임은 지속적으로 낮게 유지된다. */
 function frameSharpness(){
+  // 반환: {mean, strong}
+  //  mean   — 그라디언트 평균. 낮으면 "밋밋하거나 흐림".
+  //  strong — 강한 엣지(g>140) 비율. 초점이 맞은 QR은 배경이 밋밋해서
+  //           mean이 낮아도 코드 자체가 강한 엣지를 다량 만든다.
+  //           → "선명한 작은 QR"을 블러로 오판하는 것을 막는 지표.
   try{
     const w=cv.width, h=cv.height;
-    if(!w || !h) return 999;
+    if(!w || !h) return {mean:999, strong:1};
     const d=ctx.getImageData(0,0,w,h).data;
-    let sum=0, n=0;
+    let sum=0, n=0, hi=0;
     const x0=w>>2, x1=(w*3)>>2, y0=h>>2, y1=(h*3)>>2;
     for(let y=y0; y<y1; y+=4){
       const row=y*w;
       for(let x=x0; x<x1-4; x+=4){
         const i=(row+x)*4, j=i+16;
-        const g=(d[i]+d[i+1]+d[i+2])-(d[j]+d[j+1]+d[j+2]);
-        sum += g<0 ? -g : g; n++;
+        let g=(d[i]+d[i+1]+d[i+2])-(d[j]+d[j+1]+d[j+2]);
+        if(g<0) g=-g;
+        sum += g; if(g>140) hi++; n++;
       }
     }
-    return n ? sum/n : 999;
-  }catch(e){ return 999; }
+    return n ? {mean:sum/n, strong:hi/n} : {mean:999, strong:1};
+  }catch(e){ return {mean:999, strong:1}; }
 }
 
 function startQRLoop()
 {
   state.camera.scanning=true
-  const sizes = [360, 480, 640, 720];
+  // 해독 레벨 사다리. s=긴 변 해상도, c=중앙 크롭 비율.
+  // 3단(720 전체)까지 올라가도 실패하면 — 프레임이 선명한 한 —
+  // 렌즈를 바꾸는 게 아니라 중앙을 잘라 확대한다(작은 푸드QR 대응).
+  // 이후 3↔4↔5 순환: 사용자가 거리를 조절 중일 수 있으므로 전체 프레임도 계속 시도.
+  const LEVELS = [ {s:360,c:1}, {s:480,c:1}, {s:640,c:1},
+                   {s:720,c:1}, {s:720,c:.55}, {s:840,c:.4} ];
+  const CYCLE_FROM = 3;      // 실패 순환 구간 시작 (720 전체)
 
   let lastScan = 0;
 
@@ -11800,13 +11832,16 @@ function startQRLoop()
   // [FIX] 속도 예산: 정상 케이스 1~2초, 최악 케이스도 4초 안쪽.
   const scanStart  = performance.now();
   let blurSince    = 0;      // 흐린 프레임이 이어지기 시작한 시각
-  let lastSharp    = -1;     // 최근 측정한 프레임 선명도 (-1: 미측정)
+  let lastSharp    = -1;     // 최근 측정한 그라디언트 평균 (-1: 미측정)
+  let lastStrong   = 0;      // 강한 엣지 비율 (선명한 QR 존재의 증거)
   let sharpSkip    = 0;      // 선명도 측정은 실패 3프레임당 1회 (readback 비용 절감)
   let hintKind     = "";     // 현재 표시 중인 안내 종류 (back/near/slow)
   let hintAt       = 0;      // 마지막 안내 갱신 시각
   let hintVibed    = false;  // 주의 환기 진동은 한 번만
-  const BLUR_TH    = 15;     // frameSharpness 이하이면 블러로 간주 (보수적)
-  const BLUR_MS    = 1300;   // 이 시간 이상 지속되면 렌즈 전환
+  const BLUR_TH    = 15;     // 그라디언트 평균 임계 (보수적)
+  const STRONG_TH  = 0.015;  // 강한 엣지 비율 임계 — 이 이상이면 초점은 맞은 것
+  const BLUR_MS    = 1300;   // 블러 확정까지의 지속 시간 → 렌즈 전환
+  const RESCUE_MS  = 8000;   // 안전밸브: 이 시간 무성과 + 전환 이력 0이면 1회 전환 허용
 
   const tick = async ()=>{
 
@@ -11825,18 +11860,18 @@ function startQRLoop()
 
       lastScan = now;
 
-      const max = sizes[state.camera.qrLevel];
+      const lv  = LEVELS[state.camera.qrLevel];
 
       const scale = Math.min(
         1,
-        max / Math.max(video.videoWidth, video.videoHeight)
+        lv.s / (Math.max(video.videoWidth, video.videoHeight) * lv.c)
       );
 
-      const width = Math.round(video.videoWidth * scale);
+      const width  = Math.round(video.videoWidth  * lv.c * scale);
 
-      const height = Math.round(video.videoHeight * scale);
+      const height = Math.round(video.videoHeight * lv.c * scale);
 
-      const data = await decodeFrom(video, width, height);
+      const data = await decodeFrom(video, width, height, lv.c);
 
       if (data && data !== state.scan.lastQR) {
 
@@ -11871,15 +11906,30 @@ function startQRLoop()
         state.camera.backCams.length > 1 &&
         state.camera.lensTried < state.camera.backCams.length - 1;
 
-      // 선명도 상시 추적 (jsQR 폴백이 캔버스에 남긴 프레임 재활용).
-      // 렌즈 전환 판단과 아래 적응형 안내가 같은 값을 공유한다.
-      if (cv.width && (sharpSkip++ % 3 === 0)) lastSharp = frameSharpness();
+      // 선명도 상시 추적. jsQR 폴백은 캔버스에 프레임을 남기지만,
+      // 네이티브(ML Kit) 전체 프레임 경로는 캔버스를 안 쓰므로
+      // 240px 프로브를 그려서라도 측정한다 — 렌즈 전환 판단의 눈을 잃지 않기 위해.
+      if (sharpSkip++ % 3 === 0) {
+        if (!cv.width && video.videoWidth) {
+          cv.width = 240;
+          cv.height = Math.round(240 * video.videoHeight / video.videoWidth);
+          ctx.drawImage(video, 0, 0, cv.width, cv.height);
+        }
+        if (cv.width) {
+          const fs = frameSharpness();
+          lastSharp = fs.mean; lastStrong = fs.strong;
+        }
+      }
 
-      // [FIX] 블러 조기 감지: 선명도가 낮은 상태로 이어지면
-      // 해상도를 올려봐야 소용없다(고정초점 블러는 해상도 문제가 아니다)
-      // → 즉시 렌즈 전환. 잘못된 렌즈를 ~9초가 아니라 ~1.5초 만에 포기.
+      // 블러 "확정" = 평균도 낮고 강한 엣지도 없음.
+      // 평균만 낮은 건 밋밋한 포장 배경일 수 있다 — 선명한 작은 QR이
+      // 찍히고 있다면 강한 엣지 비율이 이를 증언하므로 전환하지 않는다.
+      const blurNow = lastSharp >= 0 && lastSharp < BLUR_TH && lastStrong < STRONG_TH;
+
+      // [FIX] 블러 조기 감지: 블러가 "확정"으로 이어질 때만 렌즈 전환.
+      // (고정초점 렌즈의 근접 블러 — 해상도를 올려봐야 소용없는 케이스)
       if (canRotate && lastSharp >= 0) {
-        if (lastSharp < BLUR_TH) {
+        if (blurNow) {
           if (!blurSince) blurSince = now;
           if (now - blurSince > BLUR_MS) {
             blurSince = 0; hintKind = ""; hintAt = now;
@@ -11895,10 +11945,10 @@ function startQRLoop()
         }
       }
 
-      // 0.9초 동안 못 찾으면 다음 해상도로 (1.5초 → 0.9초 단축)
+      // 0.6초 동안 못 찾으면 다음 레벨로 (사다리 등반 가속: 720 도달 1.8초)
       if (
-        now - state.camera.lastLevelChange > 900 &&
-        state.camera.qrLevel < sizes.length - 1
+        now - state.camera.lastLevelChange > 600 &&
+        state.camera.qrLevel < LEVELS.length - 1
       ) {
 
         state.camera.qrLevel++;
@@ -11906,23 +11956,29 @@ function startQRLoop()
         state.camera.lastLevelChange = now;
       }
 
-      // [FIX] 720에서 1.2초 더 실패하면 (기존 5초 대기 삭제):
-      // 다른 후면 렌즈가 남았으면 렌즈 전환, 전부 돌았으면 360부터 리셋
+      // [FIX] 사다리 끝(중앙 40% 크롭)까지 실패하면:
+      // 선명한데 실패 중이라면 렌즈는 무죄 — 720 전체부터 크롭 구간을 다시 순환한다
+      // (사용자가 거리를 조절하는 중일 수 있으므로 전체 프레임 시도를 유지).
+      // 렌즈 전환은 위의 "블러 확정" 경로가 전담한다.
       if (
-        state.camera.qrLevel === sizes.length - 1 &&
-        now - state.camera.lastLevelChange > 1200
+        state.camera.qrLevel === LEVELS.length - 1 &&
+        now - state.camera.lastLevelChange > 600
       ) {
 
-        state.camera.qrLevel = 0;
+        state.camera.qrLevel = CYCLE_FROM;
 
         state.camera.lastLevelChange = now;
+      }
 
-        if (canRotate) {
-          hintKind = ""; hintAt = now;
-          state.camera.lensTried++;
-          await nextLens();
-          state.camera.lastLevelChange = performance.now(); // 전환 소요시간 보정
-        }
+      // 안전밸브: 8초간 무성과 + 렌즈 전환 이력 0이면 1회만 전환 시도.
+      // (선명도 측정 자체가 불가능한 기기에서 잘못된 렌즈에 갇히는 것 방지 —
+      //  갤럭시 고정초점 케이스의 최후 회복 경로)
+      if (canRotate && state.camera.lensTried === 0 && now - scanStart > RESCUE_MS) {
+        hintKind = ""; hintAt = now;
+        state.camera.lensTried++;
+        state.camera.qrLevel = 0;
+        await nextLens();
+        state.camera.lastLevelChange = performance.now();
       }
 
       // [FIX] 2.0초째부터 적응형 안내 — 실패 원인은 "너무 가까움(블러)"
@@ -11934,7 +11990,7 @@ function startQRLoop()
       // 바꿀 거라면 그 움직임이 정답 쪽을 향하게 된다. 상황이 바뀌면
       // (1.5초 간격으로) 문구도 따라 바뀐다.
       if (now - scanStart > 2000 && now - hintAt > 1500) {
-        const kind = lastSharp < 0 ? "slow" : (lastSharp < BLUR_TH ? "back" : "near");
+        const kind = lastSharp < 0 ? "slow" : (blurNow ? "back" : "near");
         if (kind !== hintKind) {
           hintKind = kind; hintAt = now;
           stageHint(T()[kind] || T().slow, true);
