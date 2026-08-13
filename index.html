@@ -345,8 +345,13 @@
 #mode-scan .camctl .chip{border:1px solid rgba(255,255,255,.22);background:rgba(12,16,21,.66);
   color:#e9f2fb;font:inherit;font-size:12px;font-weight:600;border-radius:999px;padding:7px 12px;
   cursor:pointer;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
-#mode-scan .shotmark{position:absolute;inset:0;z-index:2;display:grid;place-items:center;
-  background:rgba(12,16,21,.28);pointer-events:none}
+#mode-scan .shotmark{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;background:rgba(12,16,21,.28);
+  pointer-events:auto;cursor:pointer}
+#mode-scan .shotmark .rescan{border:1px solid rgba(255,255,255,.28);background:rgba(12,16,21,.62);
+  color:#e9f2fb;font:inherit;font-size:13px;font-weight:600;border-radius:999px;padding:9px 16px;
+  cursor:pointer;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#mode-scan .shotmark .rescan:active{opacity:.75}
 #mode-scan .shotmark .ring{width:64px;height:64px;border-radius:50%;background:rgba(12,16,21,.55);
   border:1px solid rgba(255,255,255,.25);display:grid;place-items:center;
   animation:shotpop .35s cubic-bezier(.2,1.4,.4,1)}
@@ -581,6 +586,7 @@ body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
       <!-- 인식 성공: 마지막 프레임 프리즈 위에 체크 오버레이 -->
       <div class="shotmark" id="shotMark" hidden>
         <div class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg></div>
+        <button class="rescan" id="btnRescan">Scan another</button>
       </div>
       <div class="stagehint" id="stageHint" hidden></div>
     </div>
@@ -12571,7 +12577,8 @@ async function applyLang(){
   document.documentElement.lang = state.ui.lang;
   $("l_lang").textContent=t.lang; $("l_result").textContent=t.result; $("l_foot").textContent=t.foot;
   $("btnStart").textContent=t.start; $("btnStop").textContent=t.stop; $("btnTorch").textContent=t.torch;
-  $("btnPick").textContent=t.pick; $("btnAgain").textContent=t.again; $("btnOriginal").textContent=t.korean;
+  $("btnPick").textContent=t.pick; $("btnAgain").textContent=t.again; $("btnRescan").textContent=t.again;
+  $("btnOriginal").textContent=t.korean;
   $("idle").textContent=t.idle;
   [...$("langs").children].forEach(b=>{
     const on = b.dataset.code === state.ui.lang;
@@ -12606,6 +12613,12 @@ $("btnStop").onclick  = stopCamera;
 $("btnTorch").onclick = toggleTorch;
 $("btnPick").onclick  = ()=> (ENV.inApp ? $("fileCam") : $("filePick")).click();
 $("btnAgain").onclick = ()=>{
+  resetScanState();
+  startCamera();
+};
+// 프리즈 화면(체크 오버레이)은 어디를 탭해도 재스캔 — 결과 하단의
+// '다시 스캔'과 함께 재촬영 진입점을 위·아래 두 곳으로 유지한다.
+$("shotMark").onclick = ()=>{
   resetScanState();
   startCamera();
 };
