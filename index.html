@@ -51,6 +51,9 @@
     --no:#E15241;
 
     --r-xs:8px; --r-sm:12px; --r:16px; --r-lg:20px; --r-pill:999px;
+
+    /* header 실측 높이(JS가 syncHeaderHeight()로 갱신) — 초기 렌더 기본값 */
+    --header-h:64px;
   }
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
@@ -149,11 +152,13 @@
   body.view-detail .index{display:none}
   body.view-detail .detail{display:block}
 
-  .back{display:inline-flex;align-items:center;gap:6px;margin:18px 0 0;font-size:14px;
-    font-weight:600;color:var(--ink-2);cursor:pointer;padding:6px 0;transition:color .15s}
+  .detail-nav{position:sticky;top:var(--header-h,64px);z-index:20;background:var(--white);
+    margin:0 -20px;padding:0 20px;border-bottom:1px solid var(--line)}
+  .back{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;
+    font-weight:600;color:var(--ink-2);cursor:pointer;padding:12px 0 6px;transition:color .15s}
   .back:hover{color:var(--ink)}
   .path{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-4);
-    padding:12px 2px 2px;font-weight:500}
+    padding:0 2px 10px;font-weight:500}
   .path .here{color:var(--ink-2);font-weight:600}
   .path svg{width:12px;height:12px;color:var(--chev)}
   body.ar .path svg{transform:scaleX(-1)}
@@ -11192,6 +11197,15 @@ const UI = {
 };
 
 function L(){ return LANGS.find(lang => document.body.classList.contains(lang)) || 'en'; }
+
+// 헤더 실제 높이를 CSS 변수로 반영 — .detail-nav가 헤더 바로 아래에 딱 붙어 고정되도록.
+// 모바일 줄바꿈, 언어별 텍스트 길이차로 헤더 높이가 바뀌는 모든 경우를 커버한다.
+function syncHeaderHeight(){
+  const h = document.querySelector('header');
+  if(h) document.documentElement.style.setProperty('--header-h', h.offsetHeight + 'px');
+}
+window.addEventListener('resize', syncHeaderHeight);
+window.addEventListener('load', syncHeaderHeight);
 function pick(obj){ return obj[L()] || obj.en; }
 function catLabel(c){ return c[L()] || c.en; }
 function catSub(c){ return (c.sub && (c.sub[L()] || c.sub.en)) || ''; }
@@ -11288,14 +11302,16 @@ function openGuide(id){
   }).join('');
 
   $('#detail').innerHTML = `
-    <div class="back" onclick="goIndex()">‹ ${ui.allGuides}</div>
-    <nav class="path">
-      <span>${pl.emoji} ${placeName(pl)}</span>
-      <svg viewBox="0 0 24 24"><path class="stroke" d="M9 6l6 6-6 6"/></svg>
-      <span>${catLabel(cat)}</span>
-      <svg viewBox="0 0 24 24"><path class="stroke" d="M9 6l6 6-6 6"/></svg>
-      <span class="here">${d.title}</span>
-    </nav>
+    <div class="detail-nav">
+      <div class="back" onclick="goIndex()">‹ ${ui.allGuides}</div>
+      <nav class="path">
+        <span>${pl.emoji} ${placeName(pl)}</span>
+        <svg viewBox="0 0 24 24"><path class="stroke" d="M9 6l6 6-6 6"/></svg>
+        <span>${catLabel(cat)}</span>
+        <svg viewBox="0 0 24 24"><path class="stroke" d="M9 6l6 6-6 6"/></svg>
+        <span class="here">${d.title}</span>
+      </nav>
+    </div>
     <section class="hero">
       <span class="kicker">${catLabel(cat)}</span>
       <h1>${d.title}</h1>
@@ -11323,6 +11339,7 @@ function openGuide(id){
     <div style="height:40px"></div>`;
   document.body.classList.add('view-detail');
   window.scrollTo(0,0);
+  syncHeaderHeight();
   $('#detail').dataset.current = id;
   if(location.hash !== '#'+id) history.replaceState(null,'','#'+id);
 }
@@ -11382,6 +11399,7 @@ buttons.forEach(b=>b.addEventListener('click',()=>{
   starter();
   foot();
   if(document.body.classList.contains('view-detail')) openGuide($('#detail').dataset.current);
+  syncHeaderHeight();
 }));
 
 places();
@@ -11389,6 +11407,7 @@ cover();
 catalog();
 starter();
 foot();
+syncHeaderHeight();
 (function(){
   const id = (location.hash || '').slice(1);
   if(!id) return;
