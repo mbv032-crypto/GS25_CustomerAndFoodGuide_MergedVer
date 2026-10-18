@@ -655,6 +655,40 @@ body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
 </div>
 </div><!-- /mode-scan -->
 
+<!-- ===== 공통 문의 안내 (가이드·스캔 양쪽 하단 공통, 12개 언어) ===== -->
+<section class="contact-notice" aria-label="Contact">
+  <div class="contact-notice__inner">
+    <p class="contact-notice__lead">
+      <span data-en>If you find an error, something that needs fixing, or any inconvenience, please let us know through the channels below.</span><span data-ko>오류 및 수정이 필요한 부분이 있거나 불편사항이 있으시면 아래 채널로 접수 부탁드립니다.</span><span data-ja>誤りや修正が必要な点、ご不便な点がございましたら、下記の窓口までお知らせください。</span><span data-zh>如发现错误、需要修改之处或任何不便，请通过以下渠道与我们联系。</span><span data-es>Si detecta algún error, algo que deba corregirse o cualquier inconveniente, contáctenos a través de los siguientes canales.</span><span data-ar>إذا وجدت خطأً أو ما يحتاج إلى تصحيح أو أي إزعاج، فيرجى إبلاغنا عبر القنوات أدناه.</span><span data-vi>Nếu bạn phát hiện lỗi, nội dung cần chỉnh sửa hoặc bất kỳ bất tiện nào, vui lòng liên hệ với chúng tôi qua các kênh dưới đây.</span><span data-th>หากพบข้อผิดพลาด จุดที่ต้องแก้ไข หรือความไม่สะดวกใด ๆ โปรดแจ้งเราผ่านช่องทางด้านล่าง</span><span data-in>Jika Anda menemukan kesalahan, hal yang perlu diperbaiki, atau ketidaknyamanan, silakan hubungi kami melalui saluran di bawah ini.</span><span data-ru>Если вы обнаружили ошибку, что-то требующее исправления или любое неудобство, сообщите нам через указанные ниже каналы.</span><span data-fr>Si vous constatez une erreur, un élément à corriger ou tout désagrément, contactez-nous via les canaux ci-dessous.</span><span data-de>Wenn Sie einen Fehler, etwas Korrekturbedürftiges oder eine Unannehmlichkeit bemerken, kontaktieren Sie uns bitte über die folgenden Kanäle.</span>
+    </p>
+    <dl class="contact-notice__list">
+      <div class="contact-notice__row">
+        <dt><span data-en>Phone</span><span data-ko>전화</span><span data-ja>電話</span><span data-zh>电话</span><span data-es>Teléfono</span><span data-ar>الهاتف</span><span data-vi>Điện thoại</span><span data-th>โทรศัพท์</span><span data-in>Telepon</span><span data-ru>Телефон</span><span data-fr>Téléphone</span><span data-de>Telefon</span></dt>
+        <dd><a href="tel:080-999-5425">080-999-5425</a></dd>
+      </div>
+      <div class="contact-notice__row">
+        <dt><span data-en>Website</span><span data-ko>웹사이트</span><span data-ja>ウェブサイト</span><span data-zh>网站</span><span data-es>Sitio web</span><span data-ar>الموقع</span><span data-vi>Trang web</span><span data-th>เว็บไซต์</span><span data-in>Situs web</span><span data-ru>Веб-сайт</span><span data-fr>Site web</span><span data-de>Website</span></dt>
+        <dd><span data-en>우리동네GS app, <a href="https://www.gsretail.com/inquiry/customer-center" target="_blank" rel="noopener">Website</a></span><span data-ko>우리동네GS 앱, <a href="https://www.gsretail.com/inquiry/customer-center" target="_blank" rel="noopener">홈페이지</a></span><span data-ja>우리동네GSアプリ、<a href="https://www.gsretail.com/inquiry/customer-center" target="_blank" rel="noopener">ウェブサイト</a></span><span data-zh>우리동네GS 应用程序，<a href="https://www.gsretail.com/inquiry/customer-center" target="_blank" rel="noopener">网站</a></span><span data-es>aplicación 우리동네GS, <a href="https://www.gsretail.com/inquiry/customer-center" target="_blank" rel="noopener">sitio web</a></span><span data-ar>تطبيق 우리동네GS، <a href="https://www.gsretail.com/inquiry/customer-center" target="_blank" rel="noopener">الموقع الإلكتروني</a></span><span data-vi>ứng dụng 우리동네GS, <a href="https://www.gsretail.com/inquiry/customer-center" target="_blank" rel="noopener">trang web</a></span><span data-th>แอป 우리동네GS, <a href="https://www.gsretail.com/inquiry/customer-center" target="_blank" rel="noopener">เว็บไซต์</a></span><span data-in>aplikasi 우리동네GS, <a href="https://www.gsretail.com/inquiry/customer-center" target="_blank" rel="noopener">situs web</a></span><span data-ru>приложение 우리동네GS, <a href="https://www.gsretail.com/inquiry/customer-center" target="_blank" rel="noopener">веб-сайт</a></span><span data-fr>application 우리동네GS, <a href="https://www.gsretail.com/inquiry/customer-center" target="_blank" rel="noopener">site web</a></span><span data-de>우리동네GS-App, <a href="https://www.gsretail.com/inquiry/customer-center" target="_blank" rel="noopener">Website</a></span></dd>
+      </div>
+    </dl>
+  </div>
+</section>
+<style>
+  .contact-notice{border-top:1px solid var(--line);background:var(--fill-2)}
+  .contact-notice__inner{max-width:720px;margin:0 auto;
+    padding:22px 20px calc(22px + 56px + env(safe-area-inset-bottom))}
+  .contact-notice__lead{margin:0 0 14px;font-size:12.5px;line-height:1.6;
+    color:var(--ink-3);word-break:keep-all}
+  .contact-notice__list{margin:0;display:flex;flex-direction:column;gap:6px}
+  .contact-notice__row{display:flex;gap:10px;align-items:baseline;font-size:12.5px;line-height:1.6}
+  .contact-notice__row dt{flex:0 0 auto;min-width:64px;white-space:nowrap;color:var(--ink-4);font-weight:600}
+  .contact-notice__row dd{margin:0;color:var(--ink-2)}
+  .contact-notice__row a{color:var(--gs-blue);text-decoration:none;font-weight:600}
+  .contact-notice__row a:hover{text-decoration:underline}
+  /* 아랍어: 전역 dir=rtl는 걸리지만 RTL 정렬은 main/footer에만 적용되므로 이 섹션에 별도 지정 */
+  body.ar .contact-notice{direction:rtl;text-align:right}
+</style>
+
 <!-- ===== BOTTOM MODE BAR ===== -->
 <nav class="modebar" role="tablist" aria-label="Mode">
   <button id="tabGuide" role="tab" aria-selected="true" onclick="setMode('guide')">
